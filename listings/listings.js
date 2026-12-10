@@ -267,7 +267,7 @@ function buildItems(id) {
     if (!key) { if (!name) return; key = "แถว-" + (i + 1); }
     let it = null;
     if (byBlock) {
-      if (prev && name && name === prevName && (!sku || sku === prev.sku)) it = prev;
+      if (prev && name && name === prevName && (!m.sku2 || !sku || sku === prev.sku)) it = prev; // Shopee: Parent SKU ต้องตรงกัน · Lazada/TikTok: ชื่อเดียวกันติดกัน = สินค้าเดียว
       else if (idx.has(key)) key = key + "#" + (i + 1); // คนละสินค้าแต่ใช้ SKU ซ้ำ → นับแยกเหมือน Shopee
       prevName = name;
     } else it = idx.get(key);
