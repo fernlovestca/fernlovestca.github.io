@@ -53,8 +53,10 @@ function isNoteRow(vals) {
 // เอาคีย์ออกจากลิสต์นี้เพื่อให้คอลัมน์กลับมาแสดงเหมือนเดิม
 const HIDE_COLS_ALL = ["price", "stock"];
 // คอลัมน์ที่ไม่แสดงในตารางของบางร้าน (ตามที่ทีมขอ)
-const HIDE_COLS = { thaimart: ["category", "brand"], tiktok_rtd: ["category", "brand"] };
-const shown = (chId, k) => !HIDE_COLS_ALL.includes(k) && !(HIDE_COLS[chId] || []).includes(k);
+// ตารางในหน้าร้าน (ทุกร้าน) ไม่แสดงประเภท แบรนด์ ยอดขาย — ตัวกรองประเภท/แบรนด์ด้านข้างยังใช้ได้
+const HIDE_COLS_CH = ["category", "brand", "sales"];
+const HIDE_COLS = {};
+const shown = (chId, k) => !HIDE_COLS_ALL.includes(k) && !HIDE_COLS_CH.includes(k) && !(HIDE_COLS[chId] || []).includes(k);
 const DS_LABEL = { master: "สินค้าทั้งหมดของร้าน (ไฟล์หลัก)" };
 
 // ---------------------------------------------------------------- icons (Lucide, ISC licence)
@@ -255,7 +257,7 @@ function buildItems(id) {
   const idx = new Map(); const skuMap = new Map(); const items = [];
   const str = (row, col) => (col ? String(row[col] ?? "").trim() : "");
   // ไฟล์ร้านที่ไม่มีคอลัมน์รหัสสินค้า (Product ID): นับแบบ Shopee คือแถวติดกันที่ชื่อสินค้าเดียวกัน = สินค้าเดียว (ตัวเลือก/variation)
-  const byBlock = !isMaster && !m.pid && !!m.name && !!m.sku2 && id.startsWith("shopee");
+  const byBlock = !isMaster && !m.pid && !!m.name;
   let prev = null, prevName = null;
   ds.rows.forEach((row, i) => {
     if ((i < 12 && isNoteRow(Object.values(row))) || isHeaderRow(row, ds.columns)) return;
@@ -544,7 +546,7 @@ async function copySummary() {
 // ---------------------------------------------------------------- channel page
 function getView(chId, tab) {
   const k = chId + ":" + tab;
-  return (S.view[k] ||= { q: "", cat: "", brand: "", status: "", sort: tab === "listed" ? "sales-asc" : "name", page: 0, group: "category" });
+  return (S.view[k] ||= { q: "", cat: "", brand: "", status: "", sort: tab === "listed" ? "file" : "name", page: 0, group: "category" });
 }
 function rowsFor(chId, tab) {
   if (tab === "listed") return S.items[chId] || [];
@@ -619,10 +621,10 @@ function renderChannel(chId, tab) {
   const selN = S.sel.size;
   const allPageSel = pageRows.length && pageRows.every((r) => S.sel.has(r.key));
   const optList = (list, val) => list.slice().sort((a, b) => th(a.name, b.name)).map((g) => `<option ${g.name === val ? "selected" : ""} value="${esc(g.name)}">${esc(g.name)} (${nf(g.total)})</option>`).join("");
-  const sc = (k) => !HIDE_COLS_ALL.includes(k) && (tab !== "listed" || shown(chId, k));
+  const sc = (k) => shown(chId, k);
   const cols = [`<th>SKU</th><th>ชื่อสินค้า</th>`, sc("category") ? `<th>ประเภท</th>` : "", sc("brand") ? `<th>แบรนด์</th>` : "",
     sc("price") ? `<th class="num">ราคา</th>` : "", sc("stock") ? `<th class="num">สต็อก</th>` : "",
-    tab === "listed" ? `<th class="num">ยอดขาย</th>` : ""].join("");
+    tab === "listed" && sc("sales") ? `<th class="num">ยอดขาย</th>` : ""].join("");
 
   $app.innerHTML = head + `
     <div class="ws">
@@ -654,7 +656,7 @@ function renderChannel(chId, tab) {
               : `<option value="add" ${v.status === "add" ? "selected" : ""}>เลือกลงเพิ่ม</option><option value="keep" ${v.status === "keep" ? "selected" : ""}>ยังไม่เลือก</option>`}
           </select>
           <select id="f-sort">
-            ${[["sales-asc", "ยอดขายน้อย → มาก"], ["sales-desc", "ยอดขายมาก → น้อย"], ["name", "ชื่อ ก-ฮ"], ["file", "ตามลำดับในไฟล์"]]
+            ${[...(sc("sales") ? [["sales-asc", "ยอดขายน้อย → มาก"], ["sales-desc", "ยอดขายมาก → น้อย"]] : []), ["file", "ตามลำดับในไฟล์"], ["name", "ชื่อ ก-ฮ"]]
               .map(([k, t]) => `<option value="${k}" ${v.sort === k ? "selected" : ""}>${t}</option>`).join("")}
           </select>
           ${v.q || v.cat || v.brand || v.status ? `<button class="linkbtn" id="clear-f">ล้างตัวกรอง</button>` : ""}
@@ -678,7 +680,7 @@ function renderChannel(chId, tab) {
               <td class="mono">${esc(it.sku || it.key)}${it.dup ? ` <span class="muted small" title="สินค้านี้มี ${it.dup + 1} แถว/ตัวเลือกในไฟล์ นับเป็น 1 รายการ">×${it.dup + 1}</span>` : ""}</td>
               <td class="nm">${esc(it.name)}</td>${sc("category") ? `<td>${esc(it.category)}</td>` : ""}${sc("brand") ? `<td>${esc(it.brand)}</td>` : ""}
               ${sc("price") ? `<td class="num">${it.price != null ? nf(it.price) : ""}</td>` : ""}${sc("stock") ? `<td class="num">${it.stock != null ? nf(it.stock) : ""}</td>` : ""}
-              ${tab === "listed" ? `<td class="num">${it.sales != null ? nf(it.sales) : ""}</td>` : ""}
+              ${tab === "listed" && sc("sales") ? `<td class="num">${it.sales != null ? nf(it.sales) : ""}</td>` : ""}
               <td><button class="tog ${isMarked ? marked : "keep"}" data-tog="${esc(it.key)}">${tab === "listed" ? (isMarked ? "ลบออก" : "คงไว้") : (isMarked ? "ลงเพิ่ม" : "—")}</button></td>
               <td><button class="iconbtn" data-edit="${esc(it.key)}" title="แก้ไขข้อมูลสินค้า">${icon("pencil", 14)}</button></td>
             </tr>`;
@@ -839,9 +841,9 @@ function renderRemoved(chId, head) {
         ${filtered ? `<button class="linkbtn" id="clear-f">ล้างตัวกรอง</button>` : ""}</div>
       <div class="bulk"><span><b>${nf(all.length)}</b> รายการ${filtered ? " ตามตัวกรอง" : ""}</span><span class="spacer"></span>
         <span class="muted small">ไฟล์ที่ดาวน์โหลดจะมีเฉพาะรายการที่แสดงตามตัวกรองนี้ พร้อมคอลัมน์เดิมจากไฟล์ของร้าน</span></div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>SKU</th><th>ชื่อสินค้า</th>${shown(chId, "category") ? "<th>ประเภท</th>" : ""}${shown(chId, "brand") ? "<th>แบรนด์</th>" : ""}${shown(chId, "price") ? `<th class="num">ราคา</th>` : ""}${shown(chId, "stock") ? `<th class="num">สต็อก</th>` : ""}<th class="num">ยอดขาย</th><th></th></tr></thead>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>SKU</th><th>ชื่อสินค้า</th>${shown(chId, "category") ? "<th>ประเภท</th>" : ""}${shown(chId, "brand") ? "<th>แบรนด์</th>" : ""}${shown(chId, "price") ? `<th class="num">ราคา</th>` : ""}${shown(chId, "stock") ? `<th class="num">สต็อก</th>` : ""}${shown(chId, "sales") ? `<th class="num">ยอดขาย</th>` : ""}<th></th></tr></thead>
         <tbody>${rows.map(({ ch, it }) => `<tr class="m-remove"><td class="mono">${esc(it.sku || it.key)}</td><td class="nm">${esc(it.name)}</td>${shown(chId, "category") ? `<td>${esc(it.category)}</td>` : ""}${shown(chId, "brand") ? `<td>${esc(it.brand)}</td>` : ""}
-          ${shown(chId, "price") ? `<td class="num">${it.price != null ? nf(it.price) : ""}</td>` : ""}${shown(chId, "stock") ? `<td class="num">${it.stock != null ? nf(it.stock) : ""}</td>` : ""}<td class="num">${it.sales != null ? nf(it.sales) : ""}</td>
+          ${shown(chId, "price") ? `<td class="num">${it.price != null ? nf(it.price) : ""}</td>` : ""}${shown(chId, "stock") ? `<td class="num">${it.stock != null ? nf(it.stock) : ""}</td>` : ""}${shown(chId, "sales") ? `<td class="num">${it.sales != null ? nf(it.sales) : ""}</td>` : ""}
           <td><button class="btn ghost small" data-keep="${ch.id}|${esc(it.key)}" title="ยกเลิกการลบ">${icon("undo", 14)} เก็บไว้</button></td></tr>`).join("")
           || `<tr><td colspan="6" class="center muted">ยังไม่มีรายการที่เลือกลบ · เลือกได้ที่แท็บ "สินค้าที่ลงอยู่"</td></tr>`}</tbody></table></div>
       <div class="pager"><button class="btn ghost small" id="pg-prev" ${v.page ? "" : "disabled"}>ก่อนหน้า</button><span class="muted small">หน้า ${v.page + 1} / ${pages}</span>
