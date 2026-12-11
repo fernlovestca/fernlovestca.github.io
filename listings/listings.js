@@ -420,7 +420,7 @@ function modal(html, { wide } = {}) {
 function openLogin() {
   const { el, close } = modal(`
     <h2>เข้าสู่ระบบ</h2>
-    <p class="muted small">ใช้อีเมลและรหัสผ่านเดียวกับ E-Commerce Dashboard (ยังไม่มีรหัส ตั้งได้ที่ <a href="/">หน้าแรก</a> แท็บ First-time setup)</p>
+    <p class="muted small">ใช้อีเมลและรหัสผ่านเดียวกับ E-Commerce Dashboard (ยังไม่มีรหัส ตั้งได้ที่ <a href="https://ecom-dashboard-dc5b.netlify.app/" target="_blank" rel="noopener">E-Commerce Dashboard</a> แท็บ First-time setup)</p>
     <form class="stack" id="lf">
       <label class="field"><span>อีเมล</span><input type="email" name="email" required autocomplete="email"></label>
       <label class="field"><span>รหัสผ่าน</span><input type="password" name="password" required autocomplete="current-password"></label>
